@@ -1,0 +1,45 @@
+name: 上櫃投信連買篩選 / TPEx institutional flow screen
+
+on:
+  schedule:
+    # 每個交易日 18:30（台北時間）＝ 10:30 UTC；非交易日程式會沿用最近一個交易日
+    - cron: '30 10 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: institutional-screener
+  cancel-in-progress: false
+
+jobs:
+  screen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Run screener
+        run: python3 -I institutional-investors-screener/example/screen.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: institutional-screener-report
+          path: institutional-investors-screener/example/reports/latest.md
+
+      - name: Commit report and volume data
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add institutional-investors-screener/example/reports institutional-investors-screener/example/data
+          if git diff --cached --quiet; then
+            echo 'No changes'
+          else
+            git commit -m "上櫃投信連買篩選報告 $(date -u +%Y-%m-%d)"
+            git push
+          fi
